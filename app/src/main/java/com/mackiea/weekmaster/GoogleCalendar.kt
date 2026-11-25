@@ -7,10 +7,9 @@ import android.database.Cursor
 import android.net.Uri
 import android.provider.CalendarContract
 import androidx.compose.runtime.snapshots.SnapshotStateList
-import java.time.LocalDate
 import java.time.ZoneId
 
-class GoogleCalendar() {
+class GoogleCalendar {
 
     private lateinit var contentResolver: ContentResolver
     private lateinit var configuration: Configuration
@@ -58,14 +57,6 @@ class GoogleCalendar() {
         )
 
         // Only get recurring events that aren't deleted
-        /*
-        val selection = """
-         ${CalendarContract.Events.RRULE} IS NOT NULL
-         AND ${CalendarContract.Events.RRULE} != ''
-         AND ${CalendarContract.Events.DELETED} = 0
-         AND ${CalendarContract.Events.CALENDAR_ID} = $id
-        """
-        */
         val selection = """
          ${CalendarContract.Events.DELETED} = 0
          AND ${CalendarContract.Events.CALENDAR_ID} = $id
@@ -82,7 +73,6 @@ class GoogleCalendar() {
         val eventsData = mutableListOf<Array<String>>()
         cursor?.use {
             while (it.moveToNext()) {
-                val s = it.getString(1)
                 val id = readInstance(
                     eventId = it.getInt(0),
                     day = day
@@ -93,7 +83,7 @@ class GoogleCalendar() {
             }
         }
         cursor?.close()
-        eventsData.sortWith(compareBy { idtitle -> idtitle[1] })
+        eventsData.sortWith(compareBy { idTitle -> idTitle[1] })
 
         val tasks = SnapshotStateList<Task>()
         eventsData.forEach { eventData ->
@@ -153,16 +143,6 @@ class GoogleCalendar() {
         return emptyArray()
     }
 
-    fun updateTask(task: Task) {
-        val values = ContentValues().apply {
-            put(CalendarContract.Events.TITLE, task.toTitle())
-        }
-        val updateUri: Uri =
-            ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, task.id)
-        val rows: Int = contentResolver.update(updateUri, values, null, null)
-        println("$rows updated.")
-    }
-
     fun deleteAll(day: Day) {
         var rows = 0
         day.tasks.forEach {
@@ -171,6 +151,11 @@ class GoogleCalendar() {
                     ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, it.id)
                 rows += contentResolver.delete(deleteUri, null, null)
             }
+        }
+        day.deletedIds.forEach {
+            val deleteUri: Uri =
+                ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, it)
+            rows += contentResolver.delete(deleteUri, null, null)
         }
         println("$rows deleted.")
     }

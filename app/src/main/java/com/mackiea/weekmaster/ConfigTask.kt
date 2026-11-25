@@ -1,7 +1,6 @@
 package com.mackiea.weekmaster
 
 import kotlinx.serialization.Serializable
-import kotlin.hashCode
 
 @Serializable
 data class ConfigTask(val name: String, val pperiod: Array<String>?) {

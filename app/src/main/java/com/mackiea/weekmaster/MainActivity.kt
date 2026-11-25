@@ -1,6 +1,7 @@
 package com.mackiea.weekmaster
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -9,17 +10,14 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
@@ -30,6 +28,10 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -48,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -61,10 +64,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.intellij.lang.annotations.JdkConstants
 import java.io.InputStreamReader
 import java.net.URL
 import java.time.LocalDate
+import androidx.compose.ui.res.painterResource
 
 class MainActivity : ComponentActivity() {
     val calendar = GoogleCalendar()
@@ -77,7 +80,6 @@ class MainActivity : ComponentActivity() {
             // calendar.readEvents()
         }
     }
-
 
     fun checkCalendarPermissions(configuration: Configuration, day: Day) : SnapshotStateList<Task> {
         val readPermission = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALENDAR)
@@ -131,9 +133,9 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     fun MainFrame(configuration: Configuration, modifier: Modifier = Modifier) {
-        val pagerState = rememberPagerState(pageCount = { 10 })
+        val pagerState = rememberPagerState(pageCount = { 7 })
         val firstDay = LocalDate.now()
-        val days = Array(size=10, init={
+        val days = Array(size=7, init={
             Day(date= firstDay.plusDays(it.toLong()))
         })
 
@@ -144,12 +146,62 @@ class MainActivity : ComponentActivity() {
         val snackbarHostState = remember { SnackbarHostState() }
         val scope = rememberCoroutineScope()
 
-        Scaffold(snackbarHost = { SnackbarHost(hostState = snackbarHostState) }) { innerPadding ->
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.fillMaxSize().padding(paddingValues=innerPadding)
-            ) { page ->
-                ShowPage(day=days[page], configuration = configuration, scope=scope, snackbarHostState = snackbarHostState)
+        Column(horizontalAlignment=Alignment.CenterHorizontally, modifier=modifier) {
+            Scaffold(
+                snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            ) { innerPadding ->
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxSize().padding(paddingValues = innerPadding)
+                ) { page ->
+                    ShowPage(
+                        day = days[page],
+                        configuration = configuration,
+                        scope = scope,
+                        snackbarHostState = snackbarHostState
+                    )
+                }
+            }
+        }
+        val coroutineScope = rememberCoroutineScope()
+        // ShowPrintButton(coroutineScope=coroutineScope, days=days, context=LocalContext.current)
+        ShowMenu(coroutineScope=coroutineScope, days=days, context=LocalContext.current)
+    }
+
+    @Composable
+    fun ShowMenu(coroutineScope: CoroutineScope, days: Array<Day>, context: Context) {
+        var expanded by remember { mutableStateOf(false) }
+        Box(
+            modifier = Modifier
+                .padding(16.dp)
+        ) {
+            IconButton(onClick = { expanded = !expanded }) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_more_vert),
+                    contentDescription = "More options"
+                )
+            }
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false }
+            ) {
+                DropdownMenuItem(
+                    text = { Text("Print") },
+                    onClick = {
+                        coroutineScope.launch {
+                            Printer().shareForPrinting(
+                                context = context,
+                                days = days,
+                                fileName = "Tasks.pdf",
+                                displayMetrics = resources.displayMetrics
+                            )
+                        }
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("Copy to tomorrow") },
+                    onClick = { /* Do something... */ }
+                )
             }
         }
     }
@@ -160,6 +212,7 @@ class MainActivity : ComponentActivity() {
         configuration: Configuration,
         scope: CoroutineScope,
         snackbarHostState: SnackbarHostState) {
+        var showAddTaskDialogFlag by remember { mutableStateOf(false) }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             ShowTitle(day)
 
@@ -176,26 +229,31 @@ class MainActivity : ComponentActivity() {
                 }
                 var odd = true
                 items(items=day.tasks, key = { task -> "${task.id}${task.name}" }) {
-                    ShowTask(task=it, configuration=configuration, tasks=day.tasks, odd=odd)
+                    ShowTask(task=it, configuration=configuration, day=day, odd=odd)
                     odd = !odd
                 }
             }
             if(day.tasks.isEmpty()) {
-                TextButton(onClick={}) {
+                TextButton(onClick={ showAddTaskDialogFlag = true }) {
                     Text("New Task")
                 }
             }
+            if(showAddTaskDialogFlag) {
+                ShowAddTaskDialog(
+                    onDismissRequest = { showAddTaskDialogFlag =false },
+                    onAdd = { newTask ->
+                        showAddTaskDialogFlag =false
+                        day.tasks.add( newTask)
+                    },
+                    configuration=configuration
+                )
+            }
+
             Button(onClick={
                 calendar.update(day)
-                scope.launch {
-                    snackbarHostState.showSnackbar(
-                        message = "Day saved!"
-                    )
-                }
+                scope.launch { snackbarHostState.showSnackbar(message = "Day saved!") }
             }
-            ) {
-                Text("Save")
-            }
+            ) { Text("Save") }
         }
     }
 
@@ -203,7 +261,7 @@ class MainActivity : ComponentActivity() {
     fun ShowTask(
         task: Task,
         configuration: Configuration,
-        tasks: MutableList<Task>,
+        day: Day,
         odd: Boolean
     ) {
         var showPeepDialogFlag by remember { mutableStateOf(false) }
@@ -238,7 +296,7 @@ class MainActivity : ComponentActivity() {
                         onDismissRequest = { showAddTaskDialogFlag =false },
                         onAdd = { newTask ->
                             showAddTaskDialogFlag =false
-                            tasks.add(tasks.indexOf(task), newTask)
+                            day.tasks.add(day.tasks.indexOf(task), newTask)
                         },
                         configuration=configuration
                     )
@@ -253,7 +311,8 @@ class MainActivity : ComponentActivity() {
                 ShowDeleteTaskDialog(
                     task=task,
                     onClick={
-                        tasks.remove(task)
+                        if(task.id != 0L) day.deletedIds.add(task.id)
+                        day.tasks.remove(task)
                         showDeleteTaskDialogFlag = false
                     },
                     onCancel={ showDeleteTaskDialogFlag = false }
@@ -289,14 +348,8 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     fun ShowTitle(day: Day) {
-        val formattedDate =
-            day.date.dayOfWeek.name + ", " + day.date.month.name.replace(
-                "BER",
-                "BOO"
-            ) + " " + day.date.dayOfMonth + " " + day.date.year
-
         Text(
-            text = formattedDate,
+            text = day.getFormattedDate(),
             textAlign = TextAlign.Center,
             fontSize = 24.sp,
         )
@@ -376,7 +429,6 @@ class MainActivity : ComponentActivity() {
             text = {
                 OutlinedTextField(
                     state=nameState,
-                    // onValueChange = { enableOK = nameValue.isNotEmpty() },
                     label = { Text("Name") },
                     modifier = Modifier.focusRequester(focusRequester)
                 )

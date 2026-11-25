@@ -6,9 +6,10 @@ data class Task(var id: Long=0, var ordinator: String="", val name: String, val 
         return toTitle()
     }
     fun toTitle(): String {
-        return "$ordinator $name-" + people.joinToString(separator = ",", transform={it.getShortForm()})
+        return "$ordinator $name-" + getPeepList()
     }
 
-    constructor(task: ConfigTask, people: MutableList<Peep> = mutableListOf())
-            : this(name=task.name, people=people)
+    fun getPeepList(): String {
+        return people.joinToString(separator = ",", transform={it.getShortForm()})
+    }
 }
