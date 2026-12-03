@@ -9,13 +9,15 @@ import java.time.LocalDate
 data class Day(
     val date: LocalDate,
     var tasks: SnapshotStateList<Task> = mutableStateListOf<Task>(),
-    var deletedIds: MutableList<Long> = mutableListOf()
+    var deletedIds: MutableList<Long> = mutableListOf(),
+    val isAwesomeMode: Boolean
 )
 {
     fun getFormattedDate(): String {
-        return date.dayOfWeek.name + ", " + date.month.name.replace(
-            "BER",
-            "BOO"
-        ) + " " + date.dayOfMonth + " " + date.year
+        val monthName = if(isAwesomeMode)
+            date.month.name.replace("BER", "BOO")
+        else
+            date.month
+        return date.dayOfWeek.name + ", " + monthName + " " + date.dayOfMonth + " " + date.year
     }
 }
