@@ -1,12 +1,10 @@
 package com.mackiea.weekmaster
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -34,14 +32,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlin.collections.mutableListOf
 
-class AddTaskDialog(val calendar: GoogleCalendar) {
+class TaskDialog(val calendar: GoogleCalendar) {
     @Composable
-    fun ShowPeeps(peep: Peep, peeps: MutableList<Peep>) {
-        var checked by remember { mutableStateOf(false) }
+    fun ShowPeeps(peep: Peep, peeps: MutableList<Peep>, setChecked: Boolean=false) {
+        var checked by remember { mutableStateOf(setChecked) }
         Row(Modifier.fillMaxWidth()) {
             Checkbox(
                 checked = checked,
@@ -61,9 +58,9 @@ class AddTaskDialog(val calendar: GoogleCalendar) {
     }
 
     @Composable
-    fun showColours() : Pair<Int, Color> {
+    fun showColours(defaultId: Int=0) : Pair<Int, Color> {
         val isDropDownExpanded = remember { mutableStateOf(false) }
-        var colour by remember { mutableStateOf(calendar.GC_COLOURS.toList()[0]) }
+        var colour by remember { mutableStateOf(calendar.GC_COLOURS.toList()[defaultId]) }
         Box {
             Row(
                 horizontalArrangement = Arrangement.Center,
@@ -116,7 +113,7 @@ class AddTaskDialog(val calendar: GoogleCalendar) {
     fun ShowAddTaskDialog(
         onDismissRequest: () -> Unit,
         onAdd: (Task) -> Unit,
-        configuration: Configuration,
+        configuration: Configuration
     ) {
         val nameState = rememberTextFieldState()
         val focusRequester = remember { FocusRequester() }
@@ -168,6 +165,65 @@ class AddTaskDialog(val calendar: GoogleCalendar) {
                         onDismissRequest()
                     }
                 ) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    @Composable
+    fun ShowEditTaskDialog(
+        task: Task,
+        onDismissRequest: () -> Unit,
+        configuration: Configuration
+    ) {
+        val nameState = rememberTextFieldState(initialText=task.name)
+        val focusRequester = remember { FocusRequester() }
+
+        val peeps = mutableListOf<Peep>()
+        var colour = calendar.GC_COLOURS.toList()[0]
+
+        AlertDialog(
+            title = {
+                Text(text = "Add Task")
+            },
+            text = {
+                LazyColumn(Modifier.fillMaxSize().padding(16.dp)) {
+                    item {
+                        OutlinedTextField(
+                            state = nameState,
+                            label = { Text("Name") },
+                            modifier = Modifier.focusRequester(focusRequester)
+
+                        )
+                    }
+                    items(configuration.people) { peep ->
+                        ShowPeeps(peep=peep, peeps=peeps, setChecked = (task.people.contains(peep)))
+                    }
+                    item {
+                        colour = showColours(defaultId=task.calendarColour)
+                    }
+                }
+            },
+            onDismissRequest = {
+                onDismissRequest()
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        task.name=nameState.text.toString()
+                        task.calendar=calendar
+                        task.people=peeps
+                        task.calendarColour=colour.first
+                        onDismissRequest()
+                    },
+                    enabled = nameState.text.isNotEmpty()
+                ) {
+                    Text("OK")
+                }
+            },
+            dismissButton = {
+                TextButton( onClick = { onDismissRequest() } ) {
                     Text("Cancel")
                 }
             }

@@ -6,11 +6,11 @@ import androidx.compose.ui.graphics.toArgb
 data class Task(
     var id: Long=0,
     var ordinator: String="",
-    val name: String,
-    val people: MutableList<Peep> = mutableListOf(),
+    var name: String,
+    var people: MutableList<Peep> = mutableListOf(),
     // var colour: Long=0x00000000
     var calendarColour: Int=0,
-    val calendar: GoogleCalendar
+    var calendar: GoogleCalendar
 ) {
     fun toTitle(ordinator: String): String {
         this.ordinator = ordinator
@@ -25,7 +25,12 @@ data class Task(
     }
 
     fun getCalendarColour(): Color {
-        return (if(calendar.GC_COLOURS.contains(calendarColour)) calendar.GC_COLOURS[calendarColour] else Color(0xFF777777L))!!
-        // return Color(colour)
+            if(people.size == 1)
+                return people[0].getCalendarColour(calendar.GC_COLOURS)
+            else
+                return (if(calendar.GC_COLOURS.contains(calendarColour))
+                    calendar.GC_COLOURS[calendarColour]
+                else
+                    Color(0xFF777777L))!!
     }
 }

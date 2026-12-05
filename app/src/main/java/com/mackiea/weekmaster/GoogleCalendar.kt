@@ -236,53 +236,9 @@ class GoogleCalendar {
         )?.use { cursor ->
             println("CalColors: Total colors found: ${cursor.count}")
             while (cursor.moveToNext()) {
-                println("CalColors: Account: ${cursor.getString(0)}, Key: ${cursor.getString(1)}, Color: ${cursor.getInt(2)}")
+                println("CalColors: Account: ${cursor.getString(0)}, Key: ${cursor.getString(1)}, Color: ${cursor.getInt(2).toHexString()}")
                 GC_COLOURS[cursor.getInt(1)] = Color(cursor.getInt(2))
             }
         }
     }
-
-    /*
-    fun getAvailableCalendarColors(
-        contentResolver: ContentResolver,
-        accountName: String
-    ): List<CalendarPaletteColor> {
-        val colors = mutableListOf<CalendarPaletteColor>()
-        val projection = arrayOf(
-            CalendarContract.Colors.COLOR_KEY,
-            CalendarContract.Colors.COLOR
-        )
-
-        // Filter for a specific Google account and only calendar-type colors (not event colors)
-        val selection = "${CalendarContract.Colors.ACCOUNT_NAME} = ? AND " +
-                "${CalendarContract.Colors.ACCOUNT_TYPE} = ? AND " +
-                "${CalendarContract.Colors.COLOR_TYPE} = ?"
-        val selectionArgs = arrayOf(
-            accountName,
-            "com.google",
-            CalendarContract.Colors.TYPE_CALENDAR.toString()
-        )
-
-        contentResolver.query(
-            CalendarContract.Colors.CONTENT_URI,
-            projection,
-            selection,
-            selectionArgs,
-            null
-        )?.use { cursor ->
-            val keyIdx = cursor.getColumnIndexOrThrow(CalendarContract.Colors.COLOR_KEY)
-            val colorIdx = cursor.getColumnIndexOrThrow(CalendarContract.Colors.COLOR)
-
-            while (cursor.moveToNext()) {
-                colors.add(
-                    CalendarPaletteColor(
-                        colorKey = cursor.getString(keyIdx),
-                        colorInt = cursor.getInt(colorIdx)
-                    )
-                )
-            }
-        }
-        return colors
-    }
-    */
 }

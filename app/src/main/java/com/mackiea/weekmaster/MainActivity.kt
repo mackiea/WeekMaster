@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.animation.OvershootInterpolator
-import android.window.SplashScreen
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -23,14 +22,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -39,7 +36,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -53,17 +49,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -214,7 +205,6 @@ class MainActivity : ComponentActivity() {
         }
 
         val snackbarHostState = remember { SnackbarHostState() }
-        val scope = rememberCoroutineScope()
 
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
             Scaffold(
@@ -229,8 +219,6 @@ class MainActivity : ComponentActivity() {
                     ShowPage(
                         days=days,
                         configuration = configuration,
-                        scope = scope,
-                        snackbarHostState = snackbarHostState,
                         pagerState=pagerState
                     )
                 }
@@ -338,8 +326,6 @@ class MainActivity : ComponentActivity() {
     fun ShowPage(
         days: Array<Day>,
         configuration: Configuration,
-        scope: CoroutineScope,
-        snackbarHostState: SnackbarHostState,
         pagerState: PagerState) {
         var showAddTaskDialogFlag by remember { mutableStateOf(false) }
         val day = days[pagerState.currentPage]
@@ -353,9 +339,9 @@ class MainActivity : ComponentActivity() {
             ) {
                 item {
                     Row(Modifier.background(Color.Gray)) {
-                        ShowTableCell(text = "Task", weight = column1Weight)
-                        ShowTableCell(text = "Who", weight = column2Weight, true)
-                        ShowTableCell(text = "+-", weight = column3Weight + column4Weight, true)
+                        Text(text = "Task", modifier=Modifier.weight(column1Weight), textAlign = TextAlign.Center)
+                        Text(text = "Who", modifier=Modifier.weight(column2Weight), textAlign = TextAlign.Center)
+                        Text(text = "+-", modifier=Modifier.weight(column3Weight + column4Weight), textAlign = TextAlign.Center)
                     }
                 }
                 // Set the tasks to a rainbow of colours.
@@ -374,7 +360,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             if (showAddTaskDialogFlag) {
-                AddTaskDialog(calendar=calendar).ShowAddTaskDialog(
+                TaskDialog(calendar=calendar).ShowAddTaskDialog(
                     onDismissRequest = { showAddTaskDialogFlag = false },
                     onAdd = { newTask ->
                         showAddTaskDialogFlag = false
@@ -385,8 +371,6 @@ class MainActivity : ComponentActivity() {
             }
             ShowButtonBar(
                 days=days,
-                scope=scope,
-                snackbarHostState=snackbarHostState,
                 pagerState=pagerState
             )
         }
@@ -395,8 +379,6 @@ class MainActivity : ComponentActivity() {
     @Composable
     fun ShowButtonBar(
         days: Array<Day>,
-        scope: CoroutineScope,
-        snackbarHostState: SnackbarHostState,
         pagerState: PagerState
     ) {
         val day = days[pagerState.currentPage]
@@ -406,12 +388,6 @@ class MainActivity : ComponentActivity() {
             horizontalArrangement = Arrangement.spacedBy(8.dp), // Adds 8.dp space between buttons
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Button(
-                modifier = Modifier.weight(1f),
-                onClick = {
-                calendar.update(day)
-                scope.launch { snackbarHostState.showSnackbar(message = "Day saved!") }
-            }) { Text("Save") }
             if (pagerState.currentPage < 6) {
                 val tomorrow = days[pagerState.currentPage + 1]
                 Button(
@@ -447,23 +423,19 @@ class MainActivity : ComponentActivity() {
         var showAddTaskDialogFlag by remember { mutableStateOf(false) }
         var showDeleteTaskDialogFlag by remember { mutableStateOf(false) }
 
-        val col: Color =
-            if(task.people.size == 1)
-                task.people[0].getCalendarColour(calendar.GC_COLOURS)
-            else
-                task.getCalendarColour()
-
         Row(modifier=Modifier
             .fillMaxWidth()
-            .background(color = col)) {
-            ShowTableCell(text = task.name, weight = column1Weight)
+            .background(color = task.getCalendarColour())) {
 
-            TextButton(
-                onClick = { showPeepDialogFlag = true },
+            // Task name.
+            ShowTableCell(weight = column1Weight, task=task, config=configuration)
+
+            // Person/people assigned.
+            Text(
+                text=task.people.joinToString { peep -> peep.getShortForm() },
+                textAlign = TextAlign.Center,
                 modifier = Modifier.weight(column2Weight)
-            ) {
-                Text(task.people.joinToString { peep -> peep.getShortForm() }.ifEmpty { "Assign" })
-            }
+            )
             if (showPeepDialogFlag) {
                 ShowPeepDialog(
                     onDismissRequest = { showPeepDialogFlag =false },
@@ -479,7 +451,7 @@ class MainActivity : ComponentActivity() {
             ) {
                 Text("+")
                 if(showAddTaskDialogFlag) {
-                    AddTaskDialog(calendar=calendar).ShowAddTaskDialog(
+                    TaskDialog(calendar=calendar).ShowAddTaskDialog(
                         onDismissRequest = { showAddTaskDialogFlag =false },
                         onAdd = { newTask ->
                             showAddTaskDialogFlag =false
@@ -565,10 +537,7 @@ class MainActivity : ComponentActivity() {
                     items(configuration.people) { peep ->
                         var checked by remember { mutableStateOf(task.people.contains(peep)) }
                         Row(Modifier.fillMaxWidth()) {
-                            ShowTableCell(
-                                text = peep.name,
-                                weight = 0.8f
-                            )
+                            Text(text = peep.name)
                             Box(
                                 modifier = Modifier
                                     .weight(column2Weight)
@@ -602,17 +571,19 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    fun RowScope.ShowTableCell(
-        text: String,
-        weight: Float,
-        centre: Boolean = false
-    ) {
-        Text(
-            text = text,
-            textAlign=(if(centre) TextAlign.Center else TextAlign.Left),
-            modifier=Modifier
-                .weight(weight)
-                .padding(8.dp)
-        )
+    fun RowScope.ShowTableCell(weight: Float, task: Task, config: Configuration) {
+        var showEditTaskDialogFlag by remember { mutableStateOf(false) }
+        TextButton(
+            modifier = Modifier
+                .weight(weight),
+            onClick = { showEditTaskDialogFlag = true }
+        ) { Text(text = task.name) }
+        if (showEditTaskDialogFlag) {
+            TaskDialog(calendar = calendar).ShowEditTaskDialog(
+                task = task,
+                onDismissRequest = { showEditTaskDialogFlag = false },
+                configuration=config
+            )
+        }
     }
 }
