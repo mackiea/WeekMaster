@@ -1,3 +1,15 @@
 <resources>
-    <string name="app_name">WeekMaster</string>
+    <string name="app_name">Weekness</string>
+
+    <string name="versionKey">Version</string>
+    <string name="versionValue">Aardvark</string>
+
+    <string name="developerKey">Created By</string>
+    <string name="developerValue">Andrew Mackie</string>
+
+    <string name="testersKey">Testers</string>
+    <string-array name="testersValues">
+        <item>Laura Grunder</item>
+        <item>Harry Mackie</item>
+    </string-array>
 </resources>

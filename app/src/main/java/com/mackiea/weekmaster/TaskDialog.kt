@@ -185,7 +185,7 @@ class TaskDialog(val calendar: GoogleCalendar) {
 
         AlertDialog(
             title = {
-                Text(text = "Add Task")
+                Text(text = "Edit Task")
             },
             text = {
                 LazyColumn(Modifier.fillMaxSize().padding(16.dp)) {

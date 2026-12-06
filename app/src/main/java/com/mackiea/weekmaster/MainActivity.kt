@@ -1,19 +1,14 @@
 package com.mackiea.weekmaster
 
 import android.Manifest
-import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Bundle
-import android.view.animation.OvershootInterpolator
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,20 +24,17 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,9 +43,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,19 +54,15 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.gson.Gson
 import com.mackiea.weekmaster.ui.theme.WeekMasterTheme
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.InputStreamReader
 import java.net.URL
 import java.time.LocalDate
-import androidx.compose.ui.res.painterResource
-import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import kotlinx.coroutines.flow.first
 
 class MainActivity : ComponentActivity() {
     val calendar = GoogleCalendar()
@@ -115,7 +103,7 @@ class MainActivity : ComponentActivity() {
                 NavHost(navController = navController,
                     startDestination = "splash_screen") {
                     composable("splash_screen") {
-                        ShowSplashScreen(navController = navController)
+                        SplashScreen().ShowSplashScreen(navController = navController)
                     }
 
                     // Main Screen
@@ -141,40 +129,6 @@ class MainActivity : ComponentActivity() {
         })
         val configuration = Gson().fromJson(reader2, Configuration::class.java)
         return configuration
-    }
-
-    @Composable
-    fun ShowSplashScreen(navController: NavController) {
-        val scale = remember {
-            androidx.compose.animation.core.Animatable(0f)
-        }
-
-        // Animation
-        LaunchedEffect(key1 = true) {
-            scale.animateTo(
-                targetValue = 0.7f,
-                // tween Animation
-                animationSpec = tween(
-                    durationMillis = 800,
-                    easing = { OvershootInterpolator(4f).getInterpolation(it) }
-                )
-            )
-            // Customize the delay time
-            navController.navigate("main_screen")
-        }
-
-        // Image
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.fillMaxSize()
-        ) {
-            // Change the logo
-            Image(
-                painter = painterResource(id = R.drawable.weekness_icon),
-                contentDescription = "Logo",
-                modifier = Modifier.scale(scale.value)
-            )
-        }
     }
 
     val column1Weight = .6f
@@ -226,7 +180,7 @@ class MainActivity : ComponentActivity() {
         }
         val coroutineScope = rememberCoroutineScope()
 
-        ShowMenu(
+        Menu(calendar=calendar, resources=resources).ShowMenu(
             coroutineScope = coroutineScope,
             days = days,
             context = LocalContext.current,
@@ -236,91 +190,6 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    @Composable
-    fun ShowMenu(
-        coroutineScope: CoroutineScope,
-        days: Array<Day>,
-        context: Context,
-        pagerState: PagerState,
-        config: Configuration,
-        snackbarHostState: SnackbarHostState
-        ) {
-        val today = days[pagerState.currentPage]
-        var expanded by remember { mutableStateOf(false) }
-        var showSettings by remember { mutableStateOf(false) }
-
-        Box(
-            modifier = Modifier
-                .padding(16.dp)
-        ) {
-            IconButton(onClick = { expanded = !expanded }) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_more_vert),
-                    contentDescription = "Menu"
-                )
-            }
-            DropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false }
-            ) {
-                DropdownMenuItem(
-                    text = { Text("Save this day") },
-                    onClick = {
-                        calendar.update(today)
-                        coroutineScope.launch { snackbarHostState.showSnackbar(message = "Day saved!") }
-                        expanded = false
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text("Print this day") },
-                    onClick = {
-                        coroutineScope.launch {
-                            Printer().shareForPrinting(
-                                context = context,
-                                day = today,
-                                fileName = "Tasks.pdf",
-                                displayMetrics = resources.displayMetrics
-                            )
-                            expanded = false
-                        }
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text("Print all") },
-                    onClick = {
-                        coroutineScope.launch {
-                            Printer().shareForPrinting(
-                                context = context,
-                                days = days,
-                                fileName = "Tasks.pdf",
-                                displayMetrics = resources.displayMetrics
-                            )
-                            expanded = false
-                        }
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text("From config") },
-                    onClick = {
-                        config.tasks.forEach { today.tasks.add(it.toTask(calendar = calendar)) }
-                        expanded = false
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text("Settings") },
-                    onClick = {
-                        showSettings = true
-                        expanded = false
-                    }
-                )
-            }
-        }
-        if(showSettings) {
-            SettingsScreen().ShowSettingsScreen(
-                closeDialog = { showSettings = false }, calendarSet = calendar)
-        }
-
-    }
 
     @Composable
     fun ShowPage(
@@ -349,7 +218,14 @@ class MainActivity : ComponentActivity() {
                 items(items = day.tasks, key = { task -> "${task.id}${task.name}" }) {
                     // if(it.colour == 0L) it.colour=taskColours[iColour++].toArgb().toLong()
                     if(it.calendarColour == 0) it.calendarColour=iColour++
-                    ShowTask(task = it, configuration = configuration, day = day)
+                    ShowTask(
+                        task = it,
+                        configuration = configuration,
+                        day = day,
+                        onCopyTaskToTomorrow = {
+                            copyTaskToTomorrow(days=days, pagerState=pagerState, task=it)
+                        }
+                    )
                     // iColour %= taskColours.size
                     iColour %= calendar.GC_COLOURS.size
                 }
@@ -369,66 +245,49 @@ class MainActivity : ComponentActivity() {
                     configuration = configuration
                 )
             }
-            ShowButtonBar(
-                days=days,
-                pagerState=pagerState
-            )
         }
     }
-
-    @Composable
-    fun ShowButtonBar(
-        days: Array<Day>,
-        pagerState: PagerState
-    ) {
-        val day = days[pagerState.currentPage]
-        val coroutineScope = rememberCoroutineScope()
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp), // Adds 8.dp space between buttons
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (pagerState.currentPage < 6) {
-                val tomorrow = days[pagerState.currentPage + 1]
-                Button(
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                    day.tasks.forEach { task ->
-                        var match = false
-                        for ((_, _, name) in tomorrow.tasks) {
-                            if (name == task.name) {
-                                match = true
-                                break
-                            }
-                        }
-                        if (!match) {
-                            tomorrow.tasks.add(task.copy())
-                        }
-                    }
-                    coroutineScope.launch {
-                        pagerState.animateScrollToPage(pagerState.currentPage + 1)
-                    }
-                }) { Text("Copy to tomorrow") }
-            }
-        }
-        }
 
     @Composable
     fun ShowTask(
         task: Task,
         configuration: Configuration,
-        day: Day
+        day: Day,
+        onCopyTaskToTomorrow: () -> Unit
     ) {
         var showPeepDialogFlag by remember { mutableStateOf(false) }
         var showAddTaskDialogFlag by remember { mutableStateOf(false) }
         var showDeleteTaskDialogFlag by remember { mutableStateOf(false) }
+        var addTaskAbove by remember { mutableStateOf(true) }
 
         Row(modifier=Modifier
             .fillMaxWidth()
             .background(color = task.getCalendarColour())) {
 
             // Task name.
-            ShowTableCell(weight = column1Weight, task=task, config=configuration)
+            ShowTableCell(
+                weight = column1Weight,
+                task=task,
+                config=configuration,
+                isFirst=day.tasks.indexOf(task) == 0,
+                isLast=day.tasks.indexOf(task) == day.tasks.size-1,
+                onDelete = { showDeleteTaskDialogFlag = true },
+                onCopyTaskToTomorrow=onCopyTaskToTomorrow,
+                onAddTask={ above ->
+                    addTaskAbove = above
+                    showAddTaskDialogFlag = true
+                },
+                onMoveTask={up->
+                    val index = day.tasks.indexOf(task)
+                    if(up && index > 0) {
+                        day.tasks.removeAt(index)
+                        day.tasks.add(index-1, task)
+                    } else if(!up && index < day.tasks.size-1) {
+                        day.tasks.removeAt(index)
+                        day.tasks.add(index+1, task)
+                    }
+                }
+            )
 
             // Person/people assigned.
             Text(
@@ -455,7 +314,10 @@ class MainActivity : ComponentActivity() {
                         onDismissRequest = { showAddTaskDialogFlag =false },
                         onAdd = { newTask ->
                             showAddTaskDialogFlag =false
-                            day.tasks.add(day.tasks.indexOf(task), newTask)
+                            day.tasks.add(
+                                index=day.tasks.indexOf(task) + (if(addTaskAbove) 0 else 1),
+                                element=newTask
+                            )
                         },
                         configuration=configuration
                     )
@@ -571,12 +433,26 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    fun RowScope.ShowTableCell(weight: Float, task: Task, config: Configuration) {
-        var showEditTaskDialogFlag by remember { mutableStateOf(false) }
-        TextButton(
+    fun RowScope.ShowTableCell(
+        weight: Float,
+        task: Task,
+        config: Configuration,
+        isFirst: Boolean,
+        isLast: Boolean,
+        onDelete: () -> Unit,
+        onCopyTaskToTomorrow: () -> Unit,
+        onAddTask: (above: Boolean) -> Unit,
+        onMoveTask: (up: Boolean) -> Unit
+    ) {
+        var showEditTaskDialogFlag by remember { mutableStateOf(value=false) }
+        var showPopupMenuFlag by remember { mutableStateOf(value=false) }
+        LongPressButton(
             modifier = Modifier
                 .weight(weight),
-            onClick = { showEditTaskDialogFlag = true }
+            onClick = { showEditTaskDialogFlag = true },
+            onLongClick = {
+                showPopupMenuFlag = true
+            }
         ) { Text(text = task.name) }
         if (showEditTaskDialogFlag) {
             TaskDialog(calendar = calendar).ShowEditTaskDialog(
@@ -585,5 +461,64 @@ class MainActivity : ComponentActivity() {
                 configuration=config
             )
         }
+        DropdownMenu(
+            expanded = showPopupMenuFlag,
+            onDismissRequest = { showPopupMenuFlag = false }
+        ) {
+            DropdownMenuItem(
+                text = {  Text("Copy to tomorrow") },
+                onClick = {
+                    onCopyTaskToTomorrow()
+                }
+            )
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = {  Text("Delete") },
+                onClick = onDelete
+            )
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text("Insert task above") },
+                onClick = { onAddTask(true) }
+            )
+            DropdownMenuItem(
+                text = { Text("Insert task below") },
+                onClick = { onAddTask(false) }
+            )
+            HorizontalDivider()
+            if(!isFirst) {
+                DropdownMenuItem(
+                    text = { Text("Move task up") },
+                    onClick = {
+                        onMoveTask(true)
+                        showPopupMenuFlag = false
+                    }
+                )
+            }
+
+            if(!isLast) {
+                DropdownMenuItem(
+                    text = { Text("Move task down") },
+                    onClick = {
+                        onMoveTask(false)
+                        showPopupMenuFlag = false
+                    }
+                )
+            }
+        }
+    }
+    fun copyTaskToTomorrow(days: Array<Day>, pagerState: PagerState, task: Task) {
+        val tomorrow = days[pagerState.currentPage + 1]
+        var match = false
+        for ((_, _, name) in tomorrow.tasks) {
+            if (name == task.name) {
+                match = true
+                break
+            }
+        }
+        if (!match) {
+            tomorrow.tasks.add(task.copy())
+        }
+
     }
 }
